@@ -125,6 +125,22 @@ def test_a_pull_asks_fetches_verifies_and_stashes(tmp_path):
     assert svc.describe()["last_pull"]["reason"] == "again"
 
 
+def test_a_name_that_matches_nothing_is_an_error_not_an_empty_success(tmp_path):
+    """25 Nov 2026: a pull asked of a service by a name no node had came back with
+    nothing pulled and no error, and read as a backup taken."""
+    svc, agent, _mem, _loci = _world(tmp_path)
+    rep = asyncio.run(svc.pull("typo", node="desktop", service="seren-memory"))
+    assert rep.pulled == 0 and agent.taken == []
+    assert rep.errors == ["no service called 'seren-memory' on desktop; installed: SerenCorpusCallosum-ada, "
+                          "SerenLoci-ada, SerenMemory-ada, SerenProbe-ada"]
+    rep = asyncio.run(svc.pull("typo", node="laptop"))
+    assert rep.errors == ["no node called 'laptop'; known: desktop, nano"]
+    rep = asyncio.run(svc.pull("offline", node="nano", service="SerenMemory-ada"))
+    assert rep.errors == [] and rep.skipped_offline == ["nano"], "an offline node is reported as offline, not as a typo"
+    rep = asyncio.run(svc.pull("right", service="SerenMemory-ada"))
+    assert rep.errors == [] and rep.pulled == 1, "the right name still pulls"
+
+
 def test_the_next_pull_is_incremental_and_the_stash_shares_what_did_not_change(tmp_path):
     """15 Oct 2026: the second snapshot's unchanged file is left out of the
     archive, linked from the stash's copy of the first, and verified whole."""

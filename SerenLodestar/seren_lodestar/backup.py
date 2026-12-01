@@ -176,6 +176,8 @@ class BackupService:
             take = self._cfg.take_fresh if take_fresh is None else bool(take_fresh)
             rep = PullReport(started_at=time.time(), reason=reason)
             snaps = self._cluster.get_snapshots()
+            offered: set[str] = set()                  # what the nodes asked actually have installed
+            found = False                              # whether the service asked for was on any of them
             for node_name, snap in snaps.items():
                 if node and node_name != node:
                     continue
@@ -185,14 +187,24 @@ class BackupService:
                 agent = self._cluster.get_agent(node_name)
                 if agent is None:
                     continue
+                offered.update(snap.installed_services or [])
                 for svc in sorted(snap.installed_services or []):
                     if service and svc != service:
                         continue
+                    found = True
                     try:
                         rep.nodes.setdefault(node_name, {})[svc] = await self._pull_service(agent, node_name, svc, take, rep)
                     except Exception as e:  # noqa: BLE001 - one service's trouble is one line in the report
                         rep.nodes.setdefault(node_name, {})[svc] = {"error": f"{type(e).__name__}: {e}"}
                         rep.errors.append(f"{node_name}/{svc}: {type(e).__name__}: {e}")
+            # A name that matches nothing is a mistake, not an empty success: a
+            # pull asked of a service by a name no node has came back "ok" with
+            # nothing pulled, and read as a backup taken (25 Nov 2026).
+            if node and node not in snaps:
+                rep.errors.append(f"no node called {node!r}; known: {', '.join(sorted(snaps)) or 'none'}")
+            elif service and not found and not rep.skipped_offline:
+                rep.errors.append(f"no service called {service!r} on {node or 'any online node'}; "
+                                  f"installed: {', '.join(sorted(offered)) or 'none'}")
             rep.finished_at = time.time()
             self.last_pull = rep
             self._log(f"pull ({reason}): {rep.pulled} snapshot(s) stashed, {len(rep.errors)} error(s)"
