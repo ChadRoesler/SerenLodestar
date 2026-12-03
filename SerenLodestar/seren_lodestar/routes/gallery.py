@@ -4,6 +4,7 @@ Gallery routes - the pictures every node's Workbench kept, through the cluster.
     GET  /api/v1/gallery                       every node with a Workbench: its days and counts
     GET  /api/v1/gallery/{node}/{day}          one day's pictures on one node, each with its note
     GET  /api/v1/gallery/{node}/{day}/{name}   the file itself, streamed through
+    POST /api/v1/gallery[/{node}]/keep         a picture put in a node's gallery, to be kept there
 
 make_image keeps what it draws in the gallery of the Workbench that drew it,
 on that box. A Symposium on another box wants the picture at full size; a
@@ -68,6 +69,51 @@ async def gallery(request: Request):
         else:
             out.append({"node": name, "service": svc, "error": (body or {}).get("detail") or f"HTTP {status}"})
     return {"nodes": out, "count": sum(n.get("count") or 0 for n in out)}
+
+
+def _keeper_node(cluster: Any) -> Optional[str]:
+    """Where a picture goes to be kept: the online node with a Workbench AND
+    a Memory - Memory keeps pictures only from its own box's gallery - else
+    the only online node with a Workbench."""
+    with_gallery = [n for n, snap in cluster.get_snapshots().items()
+                    if getattr(snap, "online", False) and _workbench_of(cluster, n)]
+    for n in with_gallery:
+        snap = cluster.get_snapshots().get(n)
+        if any("memory" in s.lower() for s in getattr(snap, "installed_services", None) or []):
+            return n
+    return with_gallery[0] if len(with_gallery) == 1 else None
+
+
+@router.post(f"/api/{API_VERSION}/gallery/keep")
+@router.post(f"/api/{API_VERSION}/gallery/{{node}}/keep")
+async def gallery_keep(request: Request, node: str = ""):
+    """{name, data (base64), note?} - a picture from elsewhere in the house
+    put in a node's gallery, where a store there may keep it (2 Dec 2026: a
+    picture sent in a Symposium chat lived on the desktop, out of Memory's
+    reach). Without a node: the one with a Workbench and a Memory. Through
+    the node's Observatory to its Workbench's POST /gallery/keep; the path
+    on that node comes back, for remember(keep=[...])."""
+    try:
+        body = await request.json()
+    except Exception:  # noqa: BLE001
+        return JSONResponse({"error": "bad_body", "detail": "send {name, data, note?}"}, status_code=400)
+    if not isinstance(body, dict) or not body.get("data"):
+        return JSONResponse({"error": "bad_body", "detail": "send {name, data, note?}"}, status_code=400)
+    node = node or _keeper_node(request.app.state.cluster) or ""
+    if not node:
+        return JSONResponse({"error": "no_keeper", "detail": "no online node has both a Workbench and a Memory "
+                                                             "(name the node: /api/v1/gallery/{node}/keep)"},
+                            status_code=503)
+    agent, svc, err = _node(request, node)
+    if err:
+        return err
+    status, out = await agent.service_models_call_async("POST", svc, "gallery/keep", body)
+    if status == 0:
+        return JSONResponse({"error": "unreachable", "detail": f"'{node}' did not answer"}, status_code=502)
+    if status != 200:
+        return JSONResponse({"error": "gallery", "detail": (out or {}).get("detail") or f"HTTP {status}"},
+                            status_code=status if 400 <= status < 600 else 502)
+    return {"node": node, **(out or {})}
 
 
 @router.get(f"/api/{API_VERSION}/gallery/{{node}}/{{day}}")

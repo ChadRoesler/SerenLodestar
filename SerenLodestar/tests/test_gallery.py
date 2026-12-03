@@ -34,6 +34,14 @@ class FakeAgent:
         return 200, {"day": day, "count": len(self.days[day]),
                      "pictures": [{"file": n, "bytes": len(PNG), "mime": "image/png", "note": {"why": "x"}} for n in self.days[day]]}
 
+    async def service_models_call_async(self, method: str, service: str, sub: str, body=None):
+        self.asked.append((method, service, sub))
+        if sub == "gallery/keep":
+            if (body or {}).get("name") == "notes.txt":
+                return 415, {"detail": "only pictures (png, jpeg, gif, webp) go in the gallery"}
+            return 200, {"ok": True, "path": f"/mnt/g/2026-12-02/120000-kept-{body['name']}", "day": "2026-12-02"}
+        return 404, {"detail": "no such route"}
+
     async def open_relay_async(self, path: str, timeout: float = 300.0):
         self.asked.append(path)
         day, name = path.split("/")[-2:]
@@ -51,6 +59,22 @@ def _cluster():
              "node-c": NodeSnapshot(online=False, installed_services=["SerenWorkbench-ada"], status={})}
     agents = {"node-a": node_a, "node-b": node_b, "node-c": FakeAgent("node-c", {})}
     return SimpleNamespace(get_snapshots=lambda: snaps, get_agent=lambda n: agents.get(n)), node_a
+
+
+def test_a_picture_is_carried_to_the_gallery_beside_memory():
+    """2 Dec 2026: a picture from a Symposium chat (on the desktop) put in a
+    gallery Memory can keep from - the node with a Workbench AND a Memory,
+    unless one is named; the node's own refusal comes back as it said it."""
+    cluster, node_a = _cluster()
+    with TestClient(create_app(LodestarConfig())) as c:
+        c.app.state.cluster = cluster
+        r = c.post("/api/v1/gallery/keep", json={"name": "x.png", "data": "iVBORw0KGgo=", "note": {"from": "symposium"}})
+        assert r.status_code == 200, r.text
+        assert r.json()["node"] == "node-a" and r.json()["path"].endswith("-kept-x.png")
+        assert node_a.asked[-1] == ("POST", "seren-workbench-ada", "gallery/keep")
+        assert c.post("/api/v1/gallery/node-a/keep", json={"name": "notes.txt", "data": "aGk="}).status_code == 415
+        assert c.post("/api/v1/gallery/node-b/keep", json={"name": "x.png", "data": "aGk="}).status_code == 404, "no Workbench there"
+        assert c.post("/api/v1/gallery/keep", json={"name": "x.png"}).status_code == 400, "no picture sent"
 
 
 def test_every_nodes_gallery_at_one_address():
