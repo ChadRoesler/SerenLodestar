@@ -929,6 +929,7 @@
     .upg-table tr.upg-run.open td { background: var(--bg-row); color: var(--text-hi); }
 .upg-state { display: inline-block; padding: 1px 7px; border-radius: 9px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.4px; border: 1px solid var(--border); color: var(--text-mid); white-space: nowrap; }
     .upg-state.ok { border-color: var(--status-ok); color: var(--status-ok); }
+    .upg-state.info { border-color: var(--status-info); color: var(--status-info); }
     .upg-state.warn { border-color: var(--status-warn); color: var(--status-warn); }
     .upg-state.bad { border-color: var(--status-down); color: var(--status-down); }
     .upg-state.run { border-color: var(--accent); color: var(--accent); animation: upg-pulse 1.2s ease-in-out infinite; }

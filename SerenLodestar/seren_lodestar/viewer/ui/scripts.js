@@ -1357,7 +1357,7 @@ function isSettingsOpen() {
 // Workbench tools were there first; this is the page they never had.
 // Nothing is decided here: `behind`, the plan and the order are Lodestar's.
 // ----------------------------------------------------------------------
-const UPG_STATE_CLASS = { done: 'ok', current: 'ok', running: 'run', pending: 'wait', handed_off: 'run',
+const UPG_STATE_CLASS = { done: 'ok', current: 'info', running: 'run', pending: 'wait', handed_off: 'run',
                           partial: 'warn', held: 'warn', skipped: 'warn', failed: 'bad', not_started: 'wait' };
 
 function upgradesVisible() {
@@ -1461,7 +1461,7 @@ function renderBehind(data) {
             return `<tr class="${state} upg-svc" data-row="${i}" title="click for its packages"><td>${upgCell(r.node)}</td><td>${upgCell(r.service)}</td>`
                  + `<td class="mono">${upgCell(r.version)}</td><td class="mono"${why}>${upgCell(r.latest)}</td>`
                  + `<td>${r.behind === true ? '<span class="upg-state warn">↑ behind</span>'
-                        : r.behind === false ? '<span class="upg-state ok">current</span>'
+                        : r.behind === false ? '<span class="upg-state info">current</span>'
                         : '<span class="upg-state wait">?</span>'}${libMark}</td></tr>`;
         }).join('');
     if (pkgModal.open) renderPkgModal();
@@ -1505,7 +1505,7 @@ function pkgFlash(msg, type) {
 
 function pkgState(behind) {
     return behind === true ? '<span class="upg-state warn">↑ behind</span>'
-         : behind === false ? '<span class="upg-state ok">current</span>'
+         : behind === false ? '<span class="upg-state info">current</span>'
          : '<span class="upg-state wait">?</span>';
 }
 
