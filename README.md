@@ -135,7 +135,7 @@ The MCP endpoint is at `/mcp/` — trailing slash, a bare `/mcp` gets a 307.
 Six tools, all cluster-shaped:
 
 | tool | |
-|---|---|
+| --- | --- |
 | `cluster_refresh` | re-probe everything, or one named node |
 | `cluster_capabilities` | which services are on which nodes |
 | `service_control` | start / stop / restart / status / health, routed or pinned |
@@ -153,7 +153,7 @@ network stops being trusted.
 ## Endpoints
 
 | | |
-|---|---|
+| --- | --- |
 | `GET /` | service info |
 | `GET /health` | liveness |
 | `GET /viewer` | the operator dashboard |
